@@ -22,11 +22,12 @@ export const DOCUMENT_STATUS_LABELS: Record<DocumentStatus, string> = {
   REJECTED: 'Rejected',
 };
 
-// Mirrors DocumentStatus.canTransitionTo on the backend (which stays the authority and answers 409).
+// Mirrors DocumentStatus.canTransitionTo on the backend (which stays the authority and answers 409,
+// e.g. when verifying a rejected document while another active document of that type exists).
 export const ALLOWED_STATUS_CHANGES: Record<DocumentStatus, DocumentStatus[]> = {
   PENDING: ['VERIFIED', 'REJECTED'],
   VERIFIED: ['REJECTED'],
-  REJECTED: [],
+  REJECTED: ['VERIFIED'],
 };
 
 export const STATUS_CHANGE_LABELS: Record<DocumentStatus, string> = {

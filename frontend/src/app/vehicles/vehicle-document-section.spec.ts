@@ -190,7 +190,7 @@ describe('VehicleDocumentSection', () => {
     const buttonsPerRow = Array.from(element.querySelectorAll('tbody tr'), (row) =>
       Array.from(row.querySelectorAll('button'), (button) => button.textContent!.trim()),
     );
-    expect(buttonsPerRow).toEqual([['Verify', 'Reject'], ['Reject'], []]);
+    expect(buttonsPerRow).toEqual([['Verify', 'Reject'], ['Reject'], ['Verify']]);
   });
 
   it('changes the status, reloads the list and notifies the parent', async () => {
@@ -212,21 +212,23 @@ describe('VehicleDocumentSection', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the ProblemDetail detail when the status change is rejected', async () => {
-    await loadDocuments([document]);
+  it('shows the ProblemDetail detail when verifying a rejected document conflicts', async () => {
+    await loadDocuments([{ ...document, status: 'REJECTED' }]);
 
     element.querySelector<HTMLButtonElement>('tbody button')!.click();
-    http.expectOne({ method: 'PUT', url: `${url}/5/status` }).flush(
+    const request = http.expectOne({ method: 'PUT', url: `${url}/5/status` });
+    expect(request.request.body).toEqual({ status: 'VERIFIED' });
+    request.flush(
       {
         title: 'Conflict',
         status: 409,
-        detail: 'Document status cannot change from REJECTED to VERIFIED',
+        detail: 'Vehicle with id 1 already has an active OC_POLICY document',
       },
       { status: 409, statusText: 'Conflict' },
     );
 
     await vi.waitFor(() =>
-      expect(errors()).toEqual(['Document status cannot change from REJECTED to VERIFIED']),
+      expect(errors()).toEqual(['Vehicle with id 1 already has an active OC_POLICY document']),
     );
   });
 
