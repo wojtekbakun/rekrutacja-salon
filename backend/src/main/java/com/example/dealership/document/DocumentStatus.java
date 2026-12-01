@@ -9,14 +9,15 @@ public enum DocumentStatus {
 
     /**
      * The only place that decides allowed status changes (INTENT A7).
-     * REJECTED is final: a corrected document is added as a new one (INTENT K1).
+     * REJECTED -> VERIFIED is allowed by the director's decision (INTENT K1); the service additionally
+     * returns 409 when the vehicle already has another active document of that type (INTENT A6).
      * VERIFIED -> REJECTED is allowed so an error found after verification does not block the vehicle (Z3).
      */
     public boolean canTransitionTo(DocumentStatus target) {
         return switch (this) {
             case PENDING -> Set.of(VERIFIED, REJECTED).contains(target);
             case VERIFIED -> target == REJECTED;
-            case REJECTED -> false;
+            case REJECTED -> target == VERIFIED;
         };
     }
 

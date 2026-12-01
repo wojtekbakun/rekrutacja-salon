@@ -104,6 +104,33 @@ class VehicleDocumentRepositoryTest {
     }
 
     @Test
+    void existsByVehicleIdAndTypeAndStatusInAndIdNotIgnoresTheDocumentItself() {
+        Long vehicleId = vehicle("WF0XXXGCDX0000004").getId();
+        Long otherVehicleId = vehicle("WF0XXXGCDX0000005").getId();
+        VehicleDocument rejected = document(vehicleId, "INV/1");
+        rejected.setStatus(DocumentStatus.REJECTED);
+        rejected = vehicleDocumentRepository.save(rejected);
+        VehicleDocument lonely = vehicleDocumentRepository.save(document(otherVehicleId, "INV/3"));
+        entityManager.flush();
+        List<DocumentStatus> active = List.of(DocumentStatus.PENDING, DocumentStatus.VERIFIED);
+
+        assertThat(vehicleDocumentRepository.existsByVehicleIdAndTypeAndStatusInAndIdNot(
+                vehicleId, DocumentType.INVOICE, active, rejected.getId())).isFalse();
+        assertThat(vehicleDocumentRepository.existsByVehicleIdAndTypeAndStatusInAndIdNot(
+                otherVehicleId, DocumentType.INVOICE, active, lonely.getId())).isFalse();
+
+        VehicleDocument replacement = vehicleDocumentRepository.save(document(vehicleId, "INV/2"));
+        entityManager.flush();
+
+        assertThat(vehicleDocumentRepository.existsByVehicleIdAndTypeAndStatusInAndIdNot(
+                vehicleId, DocumentType.INVOICE, active, rejected.getId())).isTrue();
+        assertThat(vehicleDocumentRepository.existsByVehicleIdAndTypeAndStatusInAndIdNot(
+                vehicleId, DocumentType.INVOICE, active, replacement.getId())).isFalse();
+        assertThat(vehicleDocumentRepository.existsByVehicleIdAndTypeAndStatusInAndIdNot(
+                vehicleId, DocumentType.COC, active, rejected.getId())).isFalse();
+    }
+
+    @Test
     void findByIdAndVehicleIdIgnoresDocumentsOfOtherVehicles() {
         Long vehicleId = vehicle("WF0XXXGCDX0000004").getId();
         Long otherVehicleId = vehicle("WF0XXXGCDX0000005").getId();

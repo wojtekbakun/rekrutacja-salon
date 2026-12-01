@@ -183,10 +183,40 @@ class VehicleDocumentServiceTest {
         assertThat(document.getStatus()).isEqualTo(to);
     }
 
+    @Test
+    void changeStatusVerifiesRejectedDocumentWhenNoOtherActiveDocumentOfThatType() {
+        VehicleDocument document = document(NUMBER, DocumentStatus.REJECTED);
+        givenDocument(document);
+        when(vehicleDocumentRepository.existsByVehicleIdAndTypeAndStatusInAndIdNot(
+                eq(VEHICLE_ID), eq(DocumentType.OC_POLICY), anyCollection(), any())).thenReturn(false);
+        when(vehicleDocumentRepository.save(document)).thenReturn(document);
+
+        VehicleDocumentResponse response = vehicleDocumentService.changeStatus(
+                VEHICLE_ID, 5L, new DocumentStatusRequest(DocumentStatus.VERIFIED));
+
+        assertThat(response.status()).isEqualTo(DocumentStatus.VERIFIED);
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.VERIFIED);
+    }
+
+    @Test
+    void changeStatusThrowsConflictWhenVerifyingRejectedDocumentWhileAnotherIsActive() {
+        VehicleDocument document = document(NUMBER, DocumentStatus.REJECTED);
+        givenDocument(document);
+        when(vehicleDocumentRepository.existsByVehicleIdAndTypeAndStatusInAndIdNot(
+                eq(VEHICLE_ID), eq(DocumentType.OC_POLICY), anyCollection(), any())).thenReturn(true);
+
+        assertThatThrownBy(() -> vehicleDocumentService.changeStatus(
+                        VEHICLE_ID, 5L, new DocumentStatusRequest(DocumentStatus.VERIFIED)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Vehicle with id 1 already has an active OC_POLICY document");
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.REJECTED);
+        verify(vehicleDocumentRepository, never()).save(any());
+    }
+
     @ParameterizedTest
     @CsvSource({
             "PENDING, PENDING", "VERIFIED, PENDING", "VERIFIED, VERIFIED",
-            "REJECTED, PENDING", "REJECTED, VERIFIED", "REJECTED, REJECTED"})
+            "REJECTED, PENDING", "REJECTED, REJECTED"})
     void changeStatusThrowsConflictForForbiddenTransition(DocumentStatus from, DocumentStatus to) {
         givenDocument(document(NUMBER, from));
 

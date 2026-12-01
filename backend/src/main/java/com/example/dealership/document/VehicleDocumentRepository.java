@@ -14,4 +14,7 @@ public interface VehicleDocumentRepository extends JpaRepository<VehicleDocument
     Optional<VehicleDocument> findByIdAndVehicleId(Long id, Long vehicleId);
 
     boolean existsByVehicleIdAndTypeAndStatusIn(Long vehicleId, DocumentType type, Collection<DocumentStatus> statuses);
+
+    boolean existsByVehicleIdAndTypeAndStatusInAndIdNot(Long vehicleId, DocumentType type,
+            Collection<DocumentStatus> statuses, Long id);
 }

@@ -246,15 +246,28 @@ class VehicleDocumentControllerTest {
 
     @Test
     void changeStatusReturnsConflictProblemWhenTransitionIsNotAllowed() throws Exception {
+        when(vehicleDocumentService.changeStatus(1L, 5L, new DocumentStatusRequest(DocumentStatus.PENDING)))
+                .thenThrow(new ConflictException("Document status cannot change from REJECTED to PENDING"));
+
+        mockMvc.perform(put("/api/vehicles/1/documents/5/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"PENDING\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("Document status cannot change from REJECTED to PENDING"));
+    }
+
+    @Test
+    void changeStatusReturnsConflictProblemWhenAnotherActiveDocumentOfThatTypeExists() throws Exception {
         when(vehicleDocumentService.changeStatus(1L, 5L, new DocumentStatusRequest(DocumentStatus.VERIFIED)))
-                .thenThrow(new ConflictException("Document status cannot change from REJECTED to VERIFIED"));
+                .thenThrow(new ConflictException("Vehicle with id 1 already has an active INVOICE document"));
 
         mockMvc.perform(put("/api/vehicles/1/documents/5/status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\": \"VERIFIED\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(jsonPath("$.detail").value("Document status cannot change from REJECTED to VERIFIED"));
+                .andExpect(jsonPath("$.detail").value("Vehicle with id 1 already has an active INVOICE document"));
     }
 
     @Test

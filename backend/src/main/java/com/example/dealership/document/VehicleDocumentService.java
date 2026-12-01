@@ -48,8 +48,7 @@ public class VehicleDocumentService {
         requireVehicle(vehicleId);
         validateDates(request);
         if (vehicleDocumentRepository.existsByVehicleIdAndTypeAndStatusIn(vehicleId, request.type(), ACTIVE_STATUSES)) {
-            throw new ConflictException("Vehicle with id " + vehicleId + " already has an active "
-                    + request.type() + " document");
+            throw alreadyHasActiveDocument(vehicleId, request.type());
         }
         VehicleDocument document = vehicleDocumentRepository.save(VehicleDocumentMapper.toEntity(vehicleId, request));
         return VehicleDocumentMapper.toResponse(document);
@@ -63,6 +62,12 @@ public class VehicleDocumentService {
         DocumentStatus current = document.getStatus();
         if (!current.canTransitionTo(request.status())) {
             throw new ConflictException("Document status cannot change from " + current + " to " + request.status());
+        }
+        // Reactivating a document must not create a second active one of the same type (INTENT A6, K1).
+        if (!current.isActive() && request.status().isActive()
+                && vehicleDocumentRepository.existsByVehicleIdAndTypeAndStatusInAndIdNot(
+                        vehicleId, document.getType(), ACTIVE_STATUSES, document.getId())) {
+            throw alreadyHasActiveDocument(vehicleId, document.getType());
         }
         document.setStatus(request.status());
         return VehicleDocumentMapper.toResponse(vehicleDocumentRepository.save(document));
@@ -94,6 +99,10 @@ public class VehicleDocumentService {
         if (!vehicleRepository.existsById(vehicleId)) {
             throw vehicleNotFound(vehicleId);
         }
+    }
+
+    private static ConflictException alreadyHasActiveDocument(Long vehicleId, DocumentType type) {
+        return new ConflictException("Vehicle with id " + vehicleId + " already has an active " + type + " document");
     }
 
     private static NotFoundException vehicleNotFound(Long vehicleId) {
