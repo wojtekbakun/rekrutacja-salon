@@ -86,9 +86,10 @@ Generacja przeszła, ale subagent zgłosił, że skill zakładał pełny CRUD:
 | D6 | Gotowość w osobnym komponencie odświeżanym przez `output` sekcji | Wygenerowany spec sekcji pozostał nietknięty; gotowość ma własny spec |
 | D7 | `dealerRegistration` opcjonalne w `VehicleRequest` (brak = `false`) | Z1; istniejący klienci API i testy rekruterów dla pojazdów nie wysyłają tego pola |
 | D8 | Usunięcie pojazdu kasuje dokumenty (`ON DELETE CASCADE`) | Z16; sprawdzone smoke testem (DELETE 204) i testem repozytorium |
+| D9 | **Decyzja dyrektora (K1, 2026-12-01): `REJECTED → VERIFIED` dozwolone**, ale 409, gdy auto ma już inny aktywny dokument tego typu | Wersja Tomka. Zmiana macierzy w `DocumentStatus` to – zgodnie z D2 – jedna linia; sama ta linia jednak złamałaby A6: jeśli po odrzuceniu dodano nowy dokument, przywrócenie starego daje **dwa aktywne**. Dlatego w `changeStatus` dodatkowy check `existsByVehicleIdAndTypeAndStatusInAndIdNot` (wykluczenie bieżącego id), wykonywany po 404 i po macierzy. Komunikat 409 ten sam co przy dodawaniu (wspólny helper), zaakceptowany przez człowieka. Frontend tylko pokazuje przycisk Verify przy odrzuconym; konflikt rozstrzyga backend. Lekcja dopisana do `pitfalls.md` skilla i `CLAUDE.md` (reguła zależna od innych wierszy nie należy do enuma) |
 
 ## 6. Ograniczenia znane przy oddaniu
 
 - Zmiana daty wydania na stronie edycji pojazdu odświeża gotowość dopiero po wejściu na szczegóły (inna strona – zachowanie naturalne, bez dodatkowej synchronizacji).
 - `Location` dla `POST …/documents` wskazuje `…/documents/{id}`, choć kontrakt nie ma GET pojedynczego dokumentu (zgodnie z konwencją modułu pojazdów).
-- Brak constraintu bazy dla „jednego aktywnego dokumentu” (D4).
+- Brak constraintu bazy dla „jednego aktywnego dokumentu” (D4) – ryzyko wyścigu dotyczy też przywracania odrzuconego dokumentu (D9).

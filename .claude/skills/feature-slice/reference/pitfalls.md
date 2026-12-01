@@ -12,6 +12,7 @@
 - Bean Validation messages come from Hibernate Validator in English (locale is fixed). Do not hand-write `"must not be blank"` as a custom message – just use the annotation.
 - Custom messages: lowercase, no trailing period, describe the rule (`"must be 13 digits with a valid check digit"`).
 - Uniqueness: service check (409 with message) **and** DB constraint (the `DataIntegrityViolationException` handler is only a race safety net). On update, load the entity first (404 wins over 409), then `existsBy…AndIdNot`.
+- Uniqueness scoped to "active" rows (e.g. one non-rejected item per type): every write that can make a row active again – not only create, but also a status change back to an active status – must re-check it with `existsBy…AndIdNot` (excluding the row itself) → 409. Keep the transition matrix in the enum, the cross-row check in the service. Test: reactivation with no other active row → 200; with another active row → 409, never saves.
 - Case-insensitive uniqueness: normalize before both the exists-check and the save (mapper `normalize…`), test it with a mixed-case duplicate.
 - Trimming a field that has a format validator (`@Email`, `@Pattern`, custom): Bean Validation runs **before** the mapper, so `" a@b.pl "` is rejected as malformed. Trim in the request record's compact constructor (see `WidgetRequest` note in `backend.md`); lowercase in the mapper. Test both: padded value → 201/stored trimmed, mixed case duplicate → 409.
 - Optional numbers/dates: no `@NotNull`; optional strings: `@Size` only. Empty string from the form is sent as `null`.

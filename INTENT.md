@@ -57,10 +57,9 @@ Statusy: `PENDING`, `VERIFIED`, `REJECTED`. `[K]` Zmiana przez `PUT …/document
 
 > **Anna:** „Ja albo Tomek sprawdzamy i jest albo zweryfikowany, albo odrzucony, na przykład jak na fakturze jest zły VIN.” `[T:85]`
 
-**`REJECTED` jest stanem końcowym.** Poprawka = nowy dokument. To rozstrzyga konflikt Tomek ↔ Anna (sekcja 4, K1).
+**Odrzucony dokument można przestawić na `VERIFIED`** (decyzja dyrektora 2026-12-01, wersja Tomka – sekcja 4, K1), ale tylko gdy auto nie ma innego aktywnego dokumentu tego typu (A6); w przeciwnym razie **409**.
 
-> **Anna:** „Odrzucony dokument zostaje odrzucony. Jak klient przyniesie poprawkę, wgrywamy nowy dokument. Inaczej przy kontroli nie widać, co było źle.” `[T:111]`
-> **Anna:** „Na razie róbcie po mojemu: odrzucony zostaje odrzucony, a poprawka to nowy dokument.” `[T:115]`
+> **Tomek:** „I jak odrzucimy, a klient doniesie poprawioną wersję, to po prostu przestawiamy status na zweryfikowany, żeby nie robić bałaganu z nowymi wpisami.” `[T:87]`
 
 Macierz przejść (pozostałe wiersze to założenia, patrz Z3–Z4):
 
@@ -68,7 +67,7 @@ Macierz przejść (pozostałe wiersze to założenia, patrz Z3–Z4):
 | --- | --- | --- | --- |
 | **PENDING** | 409 | ✅ | ✅ |
 | **VERIFIED** | 409 | 409 | ✅ (Z3) |
-| **REJECTED** | 409 | **409** `[T:111-115]` | 409 |
+| **REJECTED** | 409 | **✅** (K1); **409**, gdy jest inny aktywny dokument tego typu (A6) | 409 |
 
 ### A8. Ważność w dniu wydania (włącznie)
 Dokument z datą ważności musi być ważny w dniu planowanego wydania; dzień wydania się liczy. Formalnie: `EXPIRED` ⇔ `expiryDate < plannedHandoverDate`.
@@ -125,7 +124,9 @@ UI: lista, szczegóły, formularz – jak moduł pojazdów, link w nawigacji.
 - Tomek `[T:87]`: „jak odrzucimy, a klient doniesie poprawioną wersję, to po prostu przestawiamy status na zweryfikowany”.
 - Anna `[T:111-115]`: „Odrzucony dokument zostaje odrzucony […] poprawka to nowy dokument”, „Na razie róbcie po mojemu”.
 
-**Decyzja:** wersja Anny – późniejsza, wprost poprawiająca wcześniejszą wypowiedź, od osoby kierującej administracją sprzedaży, zgodna z A6 („trzeba donieść nowy” `[T:99]`) i z kontraktem („niedozwolona zmiana statusu → 409”). `REJECTED → VERIFIED` zwraca 409. Reguła zamknięta w jednym miejscu (macierz przejść), żeby zmiana po decyzji dyrektora była tania.
+**Decyzja pierwotna:** wersja Anny – `REJECTED → VERIFIED` zwracało 409. Reguła zamknięta w jednym miejscu (macierz przejść), żeby zmiana po decyzji dyrektora była tania.
+
+**Decyzja dyrektora (2026-12-01): wygrywa wersja Tomka.** `REJECTED → VERIFIED` jest dozwolone, ale tylko gdy auto nie ma innego aktywnego dokumentu tego typu – inaczej przywrócenie dałoby dwa aktywne dokumenty (A6), więc **409** z komunikatem jak przy dodawaniu: `Vehicle with id N already has an active <TYPE> document`. Macierz przejść: `DocumentStatus.canTransitionTo`; warunek „inny aktywny” (zależny od innych wierszy): `VehicleDocumentService.changeStatus`.
 
 ---
 
@@ -158,7 +159,7 @@ UI: lista, szczegóły, formularz – jak moduł pojazdów, link w nawigacji.
 
 ## 6. Pytania do klienta
 
-1. **(K1)** Czy dyrektor potwierdza: odrzucony dokument zostaje odrzucony, poprawka to nowy wpis? (Anna `[T:115]` czeka na decyzję.)
+1. ~~**(K1)** Czy dyrektor potwierdza: odrzucony dokument zostaje odrzucony, poprawka to nowy wpis?~~ Rozstrzygnięte 2026-12-01: wersja Tomka (A7, K1).
 2. **(Z3)** Czy zweryfikowany dokument można później odrzucić (np. błąd wykryty po weryfikacji)?
 3. **(Z5)** Czy polisa OC (i pełnomocnictwo) **musi** mieć datę ważności? Dziś pozwalamy dodać bez niej.
 4. Czy przy problemach z dokumentem ważne jest też, czy jest ważny **dziś**, czy tylko w dniu wydania?
@@ -187,7 +188,7 @@ UI: lista, szczegóły, formularz – jak moduł pojazdów, link w nawigacji.
 
 - Nowy dokument → `PENDING`; drugi aktywny tego samego typu → 409; po odrzuceniu pierwszego można dodać nowy → 201.
 - `issueDate` jutro → 400; dziś → 201. `expiryDate < issueDate` → 400.
-- `REJECTED → VERIFIED` → 409; `PENDING → VERIFIED` → 200.
+- `REJECTED → VERIFIED` → 200, gdy brak innego aktywnego dokumentu tego typu; → 409, gdy po odrzuceniu dodano już nowy. `REJECTED → PENDING` → 409. `PENDING → VERIFIED` → 200.
 - Polisa z `expiryDate == plannedHandoverDate` → brak `EXPIRED`; dzień wcześniej → `EXPIRED`.
 - Auto bez daty wydania z kompletem zweryfikowanych → `ready: false`, problem `NO_HANDOVER_DATE`.
 - `dealerRegistration = true` bez pełnomocnictwa → `REGISTRATION_POA` w `missingDocumentTypes`; `false` → nie.
